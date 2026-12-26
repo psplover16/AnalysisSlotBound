@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slotbound 深度解析</title>
+<style>
+:root{--bg:#faf8f4;--fg:#24211c;--muted:#7a7264;--card:#fff;--line:#e5ded2;--accent:#b7791f;--accent2:#8a5a12;--fs:17px}
+body.dark{--bg:#171512;--fg:#e8e2d6;--muted:#a29885;--card:#211e19;--line:#37322a;--accent:#e0a83c;--accent2:#f0bc55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:var(--fs);line-height:1.85}
+#bar{position:fixed;top:0;left:0;right:0;height:54px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;z-index:50}
+#bar .title{font-weight:700;white-space:nowrap}#bar .sp{flex:1}
+button{font:inherit;cursor:pointer;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+button:hover{border-color:var(--accent);color:var(--accent2)}
+#prog{position:fixed;top:54px;left:0;height:3px;background:var(--accent);width:0;z-index:51}
+#side{position:fixed;top:54px;left:0;bottom:0;width:300px;overflow:auto;background:var(--card);border-right:1px solid var(--line);padding:14px;z-index:40;transition:transform .25s}
+#side h4{margin:16px 0 6px;color:var(--muted);font-size:.82em;letter-spacing:.08em}
+#side a{display:block;padding:5px 9px;border-radius:7px;color:var(--fg);text-decoration:none;font-size:.92em;line-height:1.5}
+#side a:hover{background:var(--bg)}#side a.on{background:var(--accent);color:#fff}
+#search{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:.92em}
+#results a small{display:block;color:var(--muted);font-size:.82em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{margin:54px 0 0 300px;padding:28px 22px 90px}
+article{max-width:820px;margin:0 auto}
+article h1{font-size:1.65em;line-height:1.4;border-bottom:2px solid var(--accent);padding-bottom:10px}
+article h2{font-size:1.28em;margin-top:1.7em}article h3{font-size:1.1em;margin-top:1.4em}
+article a{color:var(--accent2);word-break:break-all}
+article code{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:.9em}
+article pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto}
+article blockquote{border-left:4px solid var(--accent);margin:1em 0;padding:.4em 1em;background:var(--card);color:var(--muted)}
+.tbl{overflow-x:auto;margin:1em 0}table{border-collapse:collapse;width:100%;font-size:.9em;line-height:1.6}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--card)}
+.bm-h{border:none;background:none;opacity:0;font-size:.62em;padding:0 4px;vertical-align:middle}
+h1:hover .bm-h,h2:hover .bm-h,h3:hover .bm-h{opacity:.85}
+#nav{max-width:820px;margin:44px auto 0;display:flex;justify-content:space-between;gap:10px}
+#bmPanel{position:fixed;top:54px;right:0;bottom:0;width:320px;max-width:92vw;background:var(--card);border-left:1px solid var(--line);padding:16px;overflow:auto;z-index:45;transform:translateX(105%);transition:transform .25s}
+#bmPanel.open{transform:none}
+.bm{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}
+.bm b{display:block;line-height:1.5}.bm small{color:var(--muted)}
+.bm .row{display:flex;gap:6px;margin-top:7px}.bm .row button{font-size:.85em;padding:2px 9px}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:99;font-size:.92em}
+@media(max-width:860px){#side{transform:translateX(-105%);box-shadow:4px 0 24px rgba(0,0,0,.18)}#side.open{transform:none}main{margin-left:0}#bar .title{font-size:.95em}}
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="menuBtn" title="目錄">☰</button>
+  <span class="title">Slotbound 深度解析</span><span class="sp"></span>
+  <button id="bmAdd" title="把目前閱讀位置加入書籤">🔖 加書籤</button>
+  <button id="bmList" title="我的書籤">書籤 (<span id="bmCount">0</span>)</button>
+  <button id="fsDown" title="字縮小">A-</button><button id="fsUp" title="字放大">A+</button>
+  <button id="theme" title="深色／淺色">🌙</button>
+</div>
+<div id="prog"></div>
+<nav id="side">
+  <input id="search" type="search" placeholder="搜尋全書（章名或內文）…">
+  <div id="results"></div>
+  <div id="toc"></div>
+  <p style="color:var(--muted);font-size:.82em;margin-top:22px">基準版本 v1.0.5（2026-12-17）<br>書籤與閱讀位置存在這台裝置的瀏覽器裡。</p>
+</nav>
+<main><article id="art"></article>
+<div id="nav"><button id="prev"></button><button id="next"></button></div></main>
+<aside id="bmPanel"><h3 style="margin-top:0">我的書籤</h3><div id="bmItems"></div></aside>
+<div id="toast"></div>
+<script>
+const CH=/*__CHAPTERS__*/[];
+const $=s=>document.querySelector(s);
+let cur=0;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("sb_"+k))??d}catch(e){return d}},set(k,v){localStorage.setItem("sb_"+k,JSON.stringify(v))}};
+let bookmarks=store.get("bookmarks",[]);
+function toast(m){const t=$("#toast");t.textContent=m;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1800)}
+function toc(){
+  let h="",g="";
+  CH.forEach((c,i)=>{if(c.group!==g){g=c.group;h+=`<h4>${g}</h4>`}
+    h+=`<a href="#${c.id}" data-i="${i}" class="${i===cur?'on':''}">${c.title}</a>`});
+  $("#toc").innerHTML=h;
+  document.querySelectorAll("#toc a").forEach(a=>a.onclick=e=>{e.preventDefault();go(+a.dataset.i,0);$("#side").classList.remove("open")});
+}
+function go(i,scrollY,heading){
+  cur=Math.max(0,Math.min(CH.length-1,i));
+  $("#art").innerHTML=CH[cur].html;
+  document.title=CH[cur].title+"｜Slotbound 深度解析";
+  history.replaceState(null,"","#"+CH[cur].id);
+  $("#prev").textContent=cur>0?"← "+CH[cur-1].title:"";$("#prev").style.visibility=cur>0?"visible":"hidden";
+  $("#next").textContent=cur<CH.length-1?CH[cur+1].title+" →":"";$("#next").style.visibility=cur<CH.length-1?"visible":"hidden";
+  toc();bindHeadings();
+  if(heading){const el=[...document.querySelectorAll("article h1,article h2,article h3")].find(e=>e.textContent.replace("🔖","").trim()===heading);
+    if(el){el.scrollIntoView();savePos();return}}
+  window.scrollTo(0,scrollY||0);savePos();
+}
+function savePos(){store.set("pos",{i:cur,y:window.scrollY})}
+let tick=false;
+window.addEventListener("scroll",()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
+  const h=document.documentElement;$("#prog").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100||0)+"%";savePos()})});
+$("#prev").onclick=()=>go(cur-1,0);$("#next").onclick=()=>go(cur+1,0);
+$("#menuBtn").onclick=()=>$("#side").classList.toggle("open");
+function currentHeading(){
+  let name=CH[cur].title;
+  document.querySelectorAll("article h1,article h2,article h3").forEach(e=>{
+    if(e.getBoundingClientRect().top<120)name=e.textContent.replace("🔖","").trim()});
+  return name;
+}
+function addBookmark(heading,y){
+  const bm={i:cur,chapter:CH[cur].title,heading:heading||currentHeading(),y:y??window.scrollY,t:Date.now()};
+  if(bookmarks.some(b=>b.i===bm.i&&b.heading===bm.heading)){toast("這個位置已經有書籤了");return}
+  bookmarks.unshift(bm);store.set("bookmarks",bookmarks);renderBm();toast("已加入書籤 🔖");
+}
+function bindHeadings(){document.querySelectorAll(".bm-h").forEach(b=>b.onclick=()=>{
+  const el=b.parentElement;addBookmark(b.dataset.bmHeading,window.scrollY+el.getBoundingClientRect().top-70)})}
+$("#bmAdd").onclick=()=>addBookmark();
+function renderBm(){
+  $("#bmCount").textContent=bookmarks.length;
+  $("#bmItems").innerHTML=bookmarks.length?bookmarks.map((b,n)=>
+    `<div class="bm"><b>${b.heading}</b><small>${b.chapter}</small>
+     <div class="row"><button data-go="${n}">前往</button><button data-del="${n}">刪除</button></div></div>`).join("")
+    :'<p style="color:var(--muted)">還沒有書籤。讀到想記住的地方，按上方「🔖 加書籤」，或把滑鼠移到標題上按 🔖。</p>';
+  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const bm=bookmarks[+b.dataset.go];
+    $("#bmPanel").classList.remove("open");go(bm.i,bm.y,bm.heading===bm.chapter?null:bm.heading)});
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{bookmarks.splice(+b.dataset.del,1);
+    store.set("bookmarks",bookmarks);renderBm();toast("書籤已刪除")});
+}
+$("#bmList").onclick=()=>{$("#bmPanel").classList.toggle("open");renderBm()};
+$("#search").addEventListener("input",e=>{
+  const q=e.target.value.trim();const box=$("#results");
+  if(q.length<2){box.innerHTML="";return}
+  const hits=[];
+  CH.forEach((c,i)=>{const p=c.text.indexOf(q);const t=c.title.includes(q);
+    if(t||p>=0)hits.push({i,c,snip:p>=0?c.text.slice(Math.max(0,p-25),p+45):""})});
+  box.innerHTML="<h4>搜尋結果（"+hits.length+"）</h4>"+(hits.map(h=>
+    `<a href="#" data-i="${h.i}">${h.c.title}<small>${h.snip.replace(/</g,"&lt;")}</small></a>`).join("")||'<p style="color:var(--muted)">找不到</p>');
+  box.querySelectorAll("a").forEach(a=>a.onclick=ev=>{ev.preventDefault();go(+a.dataset.i,0);$("#side").classList.remove("open")});
+});
+let fs=store.get("fs",17);
+function setFs(v){fs=Math.max(14,Math.min(23,v));document.documentElement.style.setProperty("--fs",fs+"px");store.set("fs",fs)}
+$("#fsUp").onclick=()=>setFs(fs+1);$("#fsDown").onclick=()=>setFs(fs-1);setFs(fs);
+if(store.get("dark",false))document.body.classList.add("dark");
+$("#theme").onclick=()=>{document.body.classList.toggle("dark");store.set("dark",document.body.classList.contains("dark"))};
+renderBm();
+const hash=decodeURIComponent(location.hash.slice(1));
+const hi=CH.findIndex(c=>c.id===hash);
+if(hi>=0)go(hi,0);
+else{const pos=store.get("pos",null);if(pos&&pos.i>0){go(pos.i,pos.y);toast("已回到上次讀到的地方")}else go(0,0)}
+</script>
+</body>
+</html>
