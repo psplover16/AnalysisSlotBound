@@ -43,7 +43,9 @@ h1:hover .bm-h,h2:hover .bm-h,h3:hover .bm-h{opacity:.85}
 </head>
 <body>
 <div id="bar">
-  <button id="menuBtn" title="目錄">☰</button>
+  <button id="menuBtn" title="目錄">☰ 目錄</button>
+  <button id="homeBtn" title="全書目錄首頁">首頁</button>
+  <span id="counter" style="color:var(--muted);font-size:.88em;white-space:nowrap"></span>
   <span class="title">Slotbound 深度解析</span><span class="sp"></span>
   <button id="bmAdd" title="把目前閱讀位置加入書籤">🔖 加書籤</button>
   <button id="bmList" title="我的書籤">書籤 (<span id="bmCount">0</span>)</button>
@@ -75,6 +77,21 @@ function toc(){
   $("#toc").innerHTML=h;
   document.querySelectorAll("#toc a").forEach(a=>a.onclick=e=>{e.preventDefault();go(+a.dataset.i,0);$("#side").classList.remove("open")});
 }
+function cover(){
+  cur=-1;document.title="Slotbound 深度解析｜全書目錄";
+  let h="<h1>Slotbound 深度解析</h1><p>全書共 <b>"+CH.length+" 章</b>（六篇 23 章＋系統大綱＋寫作規範），都在這個網頁裡。點下方任一章開始閱讀；左側目錄也可以隨時切換章節。</p>";
+  const pos=store.get("pos",null);
+  if(pos&&pos.i>=0)h+='<p><button id="contBtn">▶ 繼續上次閱讀：'+CH[pos.i].title+'</button></p>';
+  let g="";
+  CH.forEach((c,i)=>{if(c.group!==g){g=c.group;h+="<h2>"+g+"</h2>"}
+    h+='<p style="margin:.35em 0"><a href="#" data-cover="'+i+'">'+c.title+'</a></p>'});
+  $("#art").innerHTML=h;$("#counter").textContent="全書 "+CH.length+" 章";
+  $("#prev").style.visibility="hidden";$("#next").style.visibility="hidden";
+  toc();
+  document.querySelectorAll("[data-cover]").forEach(a=>a.onclick=e=>{e.preventDefault();go(+a.dataset.cover,0)});
+  const cb=$("#contBtn");if(cb)cb.onclick=()=>go(pos.i,pos.y);
+  window.scrollTo(0,0);
+}
 function go(i,scrollY,heading){
   cur=Math.max(0,Math.min(CH.length-1,i));
   $("#art").innerHTML=CH[cur].html;
@@ -82,7 +99,7 @@ function go(i,scrollY,heading){
   history.replaceState(null,"","#"+CH[cur].id);
   $("#prev").textContent=cur>0?"← "+CH[cur-1].title:"";$("#prev").style.visibility=cur>0?"visible":"hidden";
   $("#next").textContent=cur<CH.length-1?CH[cur+1].title+" →":"";$("#next").style.visibility=cur<CH.length-1?"visible":"hidden";
-  toc();bindHeadings();
+  toc();bindHeadings();$("#counter").textContent="第 "+(cur+1)+" / "+CH.length+" 章";
   if(heading){const el=[...document.querySelectorAll("article h1,article h2,article h3")].find(e=>e.textContent.replace("🔖","").trim()===heading);
     if(el){el.scrollIntoView();savePos();return}}
   window.scrollTo(0,scrollY||0);savePos();
@@ -93,6 +110,7 @@ window.addEventListener("scroll",()=>{if(tick)return;tick=true;requestAnimationF
   const h=document.documentElement;$("#prog").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100||0)+"%";savePos()})});
 $("#prev").onclick=()=>go(cur-1,0);$("#next").onclick=()=>go(cur+1,0);
 $("#menuBtn").onclick=()=>$("#side").classList.toggle("open");
+$("#homeBtn").onclick=()=>cover();
 function currentHeading(){
   let name=CH[cur].title;
   document.querySelectorAll("article h1,article h2,article h3").forEach(e=>{
@@ -138,7 +156,7 @@ renderBm();
 const hash=decodeURIComponent(location.hash.slice(1));
 const hi=CH.findIndex(c=>c.id===hash);
 if(hi>=0)go(hi,0);
-else{const pos=store.get("pos",null);if(pos&&pos.i>0){go(pos.i,pos.y);toast("已回到上次讀到的地方")}else go(0,0)}
+else cover();
 </script>
 </body>
 </html>
